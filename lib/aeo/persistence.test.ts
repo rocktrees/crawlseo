@@ -1,0 +1,20 @@
+import { afterAll, beforeAll, expect, it } from "vitest";
+import { createTestDb, type TestDb } from "@/lib/testing/pglite";
+import {toObservation,toCampaign} from "./evidence";
+let t: TestDb;
+beforeAll(async()=>{t=await createTestDb()},120000);
+afterAll(async()=>{await t?.close()});
+it("applies the migration, persists disjoint sites, skips duplicate imports and cascades delete",async()=>{
+ const db=t.db;
+ const user=await db.user.create({data:{email:"test@example.test"}});
+ const [a,b]=await Promise.all([db.site.create({data:{userId:user.id,domain:"a.example"}}),db.site.create({data:{userId:user.id,domain:"b.example"}})]);
+ const v=toObservation({observedAt:"2026-12-24T18:00:00Z",surface:"workspace_web_search",engine:"Workspace",market:"Unspecified",prompt:"Example",mentioned:null,urls:[],fanouts:null});
+ const c=toCampaign({occurredAt:"2026-12-24T18:00:00Z",title:"Test",details:"Fixture",url:null});
+ expect((await db.aeoObservation.createMany({data:[{siteId:a.id,...v},{siteId:a.id,...v},{siteId:b.id,...v}],skipDuplicates:true})).count).toBe(2);
+ await db.campaignEvent.createMany({data:[{siteId:a.id,...c},{siteId:b.id,...c}]});
+ expect(await db.aeoObservation.count({where:{siteId:a.id}})).toBe(1);
+ await db.site.delete({where:{id:a.id}});
+ expect(await db.aeoObservation.count({where:{siteId:a.id}})).toBe(0);
+ expect(await db.campaignEvent.count({where:{siteId:a.id}})).toBe(0);
+ expect(await db.aeoObservation.count({where:{siteId:b.id}})).toBe(1);
+},30000);

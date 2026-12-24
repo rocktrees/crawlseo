@@ -9,6 +9,7 @@ import {
   BugIcon,
   FileTextIcon,
   GlobeIcon,
+  GridIcon,
   type IconComponent,
   LayoutDashboardIcon,
   LightbulbIcon,
@@ -44,6 +45,7 @@ export function siteNavGroups(siteId: string): NavGroup[] {
       items: [
         { href: site, label: "Overview", icon: LayoutDashboardIcon, exact: true },
         { href: `${site}/keywords`, label: "Keywords", icon: SearchIcon },
+        { href: `${site}/aeo`, label: "AEO & campaigns", icon: GridIcon },
         { href: `${site}/saved-keywords`, label: "Saved keywords", icon: BookmarkIcon },
         { href: `${site}/pages`, label: "Pages", icon: FileTextIcon },
         { href: `${site}/crawl`, label: "Crawl / Audit", icon: BugIcon },

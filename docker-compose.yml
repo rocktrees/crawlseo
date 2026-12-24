@@ -1,9 +1,10 @@
 services:
   app:
-    image: ${CRAWLSEO_IMAGE:-ghcr.io/crawlseo/crawlseo:latest}
+    image: ${CRAWLSEO_IMAGE:-crawlseo-local-aeo:dev}
+    build: .
     restart: always
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     env_file:
       - path: .env
         required: false
@@ -23,6 +24,8 @@ services:
       retries: 3
     environment:
       NODE_ENV: production
+      CRAWLSEO_HIDE_CLOUD_PROMO: "true"
+      CRAWLSEO_UPDATE_CHECK: "false"
       DATABASE_URL: postgresql://${POSTGRES_USER:-crawlseo}:${POSTGRES_PASSWORD:-changeme}@db:5432/${POSTGRES_DB:-crawlseo}
       # The worker service below runs crawls, syncs and the schedule; the app
       # only queues them. Without a worker, remove this line (the default,
@@ -32,7 +35,8 @@ services:
   # Runs queued jobs (crawls, vitals checks, GSC and Bing syncs, alerts) and
   # the schedule, from the same image. Serves no HTTP.
   worker:
-    image: ${CRAWLSEO_IMAGE:-ghcr.io/crawlseo/crawlseo:latest}
+    image: ${CRAWLSEO_IMAGE:-crawlseo-local-aeo:dev}
+    build: .
     restart: always
     command: ["node", "worker.cjs"]
     env_file:
@@ -59,6 +63,8 @@ services:
       retries: 3
     environment:
       NODE_ENV: production
+      CRAWLSEO_HIDE_CLOUD_PROMO: "true"
+      CRAWLSEO_UPDATE_CHECK: "false"
       DATABASE_URL: postgresql://${POSTGRES_USER:-crawlseo}:${POSTGRES_PASSWORD:-changeme}@db:5432/${POSTGRES_DB:-crawlseo}
       WORKER_MODE: worker
 

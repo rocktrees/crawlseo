@@ -8,6 +8,7 @@ export const ALL_SITES_HREF = "/sites";
  */
 export const SITE_SUB_PAGES = [
   "keywords",
+  "aeo",
   "saved-keywords",
   "pages",
   "crawl",
