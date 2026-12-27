@@ -156,6 +156,7 @@ model Site {
   gscQuerySlices GscQuerySlice[]
   gscDimensionTotals GscDimensionTotal[]
   aeoObservations AeoObservation[]
+  aeoAggregates AeoAggregate[]
   campaignEvents CampaignEvent[]
 
   @@unique([userId, domain])
@@ -771,6 +772,14 @@ model AeoObservation {
   market     String
   prompt     String
   mentioned  Boolean?
+  // Nullable additions keep all historical evidence intact.
+  recommended Boolean?
+  caseId     String?
+  sampleId   String?
+  sampleKey  String?
+  model      String?
+  competitors Json?
+  evidenceUrl String?
   urlsKnown  Boolean
   urls       String[]
   fanoutsKnown Boolean
@@ -778,6 +787,7 @@ model AeoObservation {
   createdAt  DateTime @default(now())
   site       Site @relation(fields: [siteId], references: [id], onDelete: Cascade)
   @@unique([siteId, digest])
+  @@unique([siteId, sampleKey])
   @@index([siteId, observedAt])
 }
 
@@ -793,4 +803,25 @@ model CampaignEvent {
   site       Site @relation(fields: [siteId], references: [id], onDelete: Cascade)
   @@unique([siteId, digest])
   @@index([siteId, occurredAt])
+}
+
+// Verified aggregate reports, separate from sampled AI answers and GSC.
+model AeoAggregate {
+  id          String   @id @default(cuid())
+  siteId      String
+  digest      String
+  family      String
+  provider    String
+  subject     String
+  scope       String
+  periodStart String
+  periodEnd   String
+  capturedAt  DateTime
+  provenance  String
+  evidenceUrl String?
+  metrics     Json
+  createdAt   DateTime @default(now())
+  site        Site @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  @@unique([siteId, digest])
+  @@index([siteId, family, capturedAt])
 }

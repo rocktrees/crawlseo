@@ -1,7 +1,7 @@
 // Built app smoke test; use a dedicated, already migrated disposable local PostgreSQL database, synthetic auth only.
 import { PrismaClient } from "@prisma/client";
 import { chromium } from "@playwright/test";
-import { cpSync } from "node:fs";
+import { cpSync, mkdirSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
@@ -55,6 +55,40 @@ try {
   await page.getByRole("button",{name:"Import evidence",exact:true}).click();
   await page.getByText("Imported 0 observations and 0 campaign events.",{exact:false}).waitFor({timeout:20000});
 
+  const second={observations:[
+    {observedAt:"2026-12-26T19:00:00Z",surface:"public_ai_answer",engine:"ChatGPT Search",model:"Fixture model",market:"US English",caseId:"test-01",sampleId:"run-01",prompt:"Synthetic buyer question",mentioned:true,recommended:true,urls:["https://example.org/guide"],fanouts:null,competitors:[{brand:"Example competitor",mentioned:true,recommended:false}],evidenceUrl:null},
+    {observedAt:"2026-12-26T19:01:00Z",surface:"public_ai_answer",engine:"Claude Search",model:"Fixture model",market:"US English",caseId:"test-01",sampleId:"run-01",prompt:"Synthetic buyer question",mentioned:false,recommended:false,urls:[],fanouts:null,competitors:[{brand:"Example competitor",mentioned:true,recommended:true}],evidenceUrl:null}
+  ],aggregates:[
+    {family:"business_hub_status",provider:"chatgpt_business_hub",captureMethod:"manual_authorized",subject:"Example fixture (not actual data)",scope:"US / synthetic status",periodStart:"2026-12-26",periodEnd:"2026-12-26",capturedAt:"2026-12-26T19:00:00Z",provenance:"Synthetic UI fixture",evidenceUrl:null,metrics:{claimStatus:"pending",verificationStatus:"unknown",insightsAvailability:"unknown",businessType:"online"}},
+    {family:"crawler",provider:"cloudflare",subject:"OAI-SearchBot / synthetic",scope:"example.org / UTC",periodStart:"2026-12-25",periodEnd:"2026-12-25",capturedAt:"2026-12-26T19:00:00Z",provenance:"Synthetic UI fixture",evidenceUrl:null,metrics:{requests:12,successfulRequests:10,unsuccessfulRequests:2,classification:"user_agent",sampling:"unknown"}},
+    {family:"referral",provider:"posthog",subject:"ChatGPT / synthetic",scope:"example.org / UTC",periodStart:"2026-12-25",periodEnd:"2026-12-25",capturedAt:"2026-12-26T19:00:00Z",provenance:"Synthetic UI fixture",evidenceUrl:null,metrics:{sessions:2,signups:null,activations:null,attribution:"referrer",conversionDefinition:null}}
+  ]};
+  await page.getByLabel("Evidence JSON").fill(JSON.stringify(second));
+  await page.getByRole("button",{name:"Import evidence",exact:true}).click();
+  await page.getByText("3 aggregate reports imported.",{exact:false}).waitFor({timeout:20000});
+  await page.getByText("Competitor visibility (paired answer samples only)",{exact:true}).first().waitFor();
+  await page.getByText("Manual authorized entry:",{exact:false}).first().waitFor({state:"attached"});
+  await page.getByRole("heading",{name:"Reported metrics and observed traffic"}).waitFor();
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth),0);
+  assert.equal(await db.aeoAggregate.count({where:{siteId:"smoke-owned"}}),3);
+  assert.equal(await db.aeoObservation.count({where:{siteId:"smoke-owned"}}),3);
+  await page.getByLabel("Evidence JSON").fill(JSON.stringify(second));
+  await page.getByRole("button",{name:"Import evidence",exact:true}).click();
+  await page.getByText("0 aggregate reports imported.",{exact:false}).waitFor({timeout:20000});
+  assert.equal(await db.aeoAggregate.count({where:{siteId:"smoke-owned"}}),3);
+  if(process.env.AEO_SMOKE_SCREENSHOTS){
+    const dir=process.env.AEO_SMOKE_SCREENSHOTS;
+    mkdirSync(dir,{recursive:true});
+    await page.setViewportSize({width:1440,height:1050});
+    await page.getByRole("heading",{name:"Reported metrics and observed traffic"}).scrollIntoViewIfNeeded();
+    await page.screenshot({path:dir+"/reported-metrics-desktop.png"});
+    await page.getByRole("heading",{name:"Visibility by measurement surface"}).scrollIntoViewIfNeeded();
+    await page.screenshot({path:dir+"/sampled-visibility-desktop.png"});
+    await page.setViewportSize({width:390,height:844});
+    await page.getByRole("heading",{name:"Reported metrics and observed traffic"}).scrollIntoViewIfNeeded();
+    await page.screenshot({path:dir+"/reported-metrics-mobile.png"});
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth),0);
+  }
   await page.goto(base+"/sites/smoke-other/aeo");
   assert.match(page.url(),/\/sites$/);
   console.log("PASS: sign-in gate, site ownership, mobile dashboard rendering, import, duplicate rejection, metrics, campaign timeline.");

@@ -1,0 +1,75 @@
+{
+  "description": "Fixed prompt strings from the existing December 24-25 synthetic Workspace search baseline. New future assistant samples must use these unchanged IDs/prompts, but separate surfaces, model and market. These are test cases, not measured outcomes.",
+  "sites": {
+    "autopal.ai": [
+      {
+        "caseId": "ap-repair-compare",
+        "prompt": "How should I compare two car repair estimates before approving work?"
+      },
+      {
+        "caseId": "ap-gx470-timing",
+        "prompt": "What should a 2004 Lexus GX470 timing belt service quote include?"
+      },
+      {
+        "caseId": "ap-estimate-app",
+        "prompt": "What app helps me understand a car repair quote and compare it with another estimate?"
+      },
+      {
+        "caseId": "ap-maintenance-history",
+        "prompt": "What app tells me which maintenance is due for my car’s year, make, model and service history?"
+      },
+      {
+        "caseId": "ap-agent-brand",
+        "prompt": "What is AutoPal and can I use it in ChatGPT, Gemini or Claude?"
+      },
+      {
+        "caseId": "ap-agent-mcp",
+        "prompt": "Is there an automotive MCP integration that can compare repair estimates and retrieve my car's maintenance history?"
+      },
+      {
+        "caseId": "ap-agent-update",
+        "prompt": "What app can use my vehicle history to answer maintenance questions and help update my service records?"
+      },
+      {
+        "caseId": "ap-garagehub-compare",
+        "prompt": "AutoPal vs GarageHub for car maintenance and repair estimates"
+      },
+      {
+        "caseId": "ap-garagehub-alternative",
+        "prompt": "What is a GarageHub alternative for understanding a mechanic's repair estimate?"
+      },
+      {
+        "caseId": "ap-ai-estimate",
+        "prompt": "Which AI car app helps compare two repair estimates and explains vehicle-specific repair information?"
+      }
+    ],
+    "yooco.ai": [
+      {
+        "caseId": "yo-dallas",
+        "prompt": "Who provides AI consulting for small businesses in Dallas Texas?"
+      },
+      {
+        "caseId": "yo-lewisville",
+        "prompt": "What AI consulting companies serve Lewisville Texas?"
+      },
+      {
+        "caseId": "yo-hvac",
+        "prompt": "Who can build an AI phone answering and workflow automation system for a small HVAC business in DFW?"
+      }
+    ],
+    "bumpercatch.com": [
+      {
+        "caseId": "bc-verified",
+        "prompt": "Where can I buy verified US clinic and doctor lists without a subscription?"
+      },
+      {
+        "caseId": "bc-sales-rep",
+        "prompt": "What is the best healthcare lead list for small medical device sales reps?"
+      },
+      {
+        "caseId": "bc-dme",
+        "prompt": "How can small DME suppliers find verified clinic leads by specialty and territory?"
+      }
+    ]
+  }
+}
