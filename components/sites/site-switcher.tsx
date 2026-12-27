@@ -28,14 +28,16 @@ export function SiteSwitcher({
   sites,
   collapsed = false,
   extraSubPages,
+  collaborator = false,
 }: {
   sites: Site[];
   collapsed?: boolean;
   /** Site sub-pages beyond the shared list, kept when switching site. */
   extraSubPages?: readonly string[];
+  collaborator?: boolean;
 }) {
   const pathname = usePathname();
-  const items = workspaceItems(pathname, sites, extraSubPages);
+  const items = workspaceItems(pathname, sites, extraSubPages).filter((item) => !collaborator || item.kind !== "add");
   const current = items.find((i) => i.kind !== "add" && i.current);
   const label = current?.label ?? "All sites";
   const onSite = current?.kind === "site";
@@ -116,7 +118,7 @@ export function SiteSwitcher({
           </Menu.Positioner>
         </Menu.Portal>
       </Menu.Root>
-      <AddSiteModal handle={addSite} />
+      {!collaborator && <AddSiteModal handle={addSite} />}
     </>
   );
 }

@@ -1,4 +1,4 @@
-import { auth } from "@/lib/auth";
+import { getViewer, canReadSite, siteWhere } from "@/lib/collaboration/viewer";
 import { db } from "@/lib/db";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -26,22 +26,22 @@ interface Props {
 }
 
 export default async function AlertsPage({ params }: Props) {
-  const session = await auth();
-  const userId = session?.user?.id;
-  if (!userId) redirect("/login");
+  const viewer = await getViewer();
+  if (!viewer) redirect("/login");
   const { siteId } = await params;
 
   const site = await db.site.findUnique({
-    where: { id: siteId },
-    select: { userId: true, domain: true },
+    where: { id: siteId, ...(viewer.kind === "collaborator" && { AND: [siteWhere(viewer)] }) },
+    select: { userId: true, domain: true, gscProperty: true },
   });
-  if (!site || site.userId !== userId) redirect("/sites");
+  if (!site || !canReadSite(viewer, siteId, site)) redirect("/sites");
 
   // Rendering only reads: the default alerts are added when the site is added
   // and before each evaluation (lib/alerts/evaluate.ts), never here.
   const alerts = await db.alert.findMany({
-    where: { userId, siteId },
+    where: { userId: site.userId, siteId },
     orderBy: { type: "asc" },
+    select: { id: true, type: true, lastFired: true, enabled: true, config: viewer.kind === "owner" },
   });
 
   return (
@@ -50,9 +50,9 @@ export default async function AlertsPage({ params }: Props) {
         title="Alerts"
         description="Rules for traffic drops, position changes, crawl health, mostly noindex sites and vitals."
         slot={{ kind: "as-of", date: await dataAsOf.gsc(siteId) }}
-        actions={<EvaluateAlertsButton siteId={siteId} />}
+        actions={viewer.kind === "owner" ? <EvaluateAlertsButton siteId={siteId} /> : undefined}
       >
-        <p className="text-small text-muted-foreground">
+        {viewer.kind === "owner" && <p className="text-small text-muted-foreground">
           Checked after each GSC or Bing sync, after each crawl and when you click Evaluate now. Fired alerts show here
           and go to your{" "}
           <Link href="/settings#webhook" className="text-link">
@@ -63,12 +63,12 @@ export default async function AlertsPage({ params }: Props) {
             email
           </Link>{" "}
           if you set them up.
-        </p>
+        </p>}
       </PageHeader>
 
       {alerts.length === 0 ? (
         <p className="panel px-5 py-4 text-small text-muted-foreground">
-          This site has no alert rules. Click Evaluate now to add the default rules and check them.
+          {viewer.kind === "owner" ? "This site has no alert rules. Click Evaluate now to add the default rules and check them." : "This site has no alert rules."}
         </p>
       ) : (
         <div className="panel divide-y divide-border-soft">
@@ -86,9 +86,9 @@ export default async function AlertsPage({ params }: Props) {
                     ? `Last fired ${formatDay(a.lastFired, { year: true, time: true })}`
                     : "Never fired"}
                 </p>
-                <p className="mt-1 font-data text-[11px] text-muted-foreground">
+                {viewer.kind === "owner" && <p className="mt-1 font-data text-[11px] text-muted-foreground">
                   {JSON.stringify(a.config)}
-                </p>
+                </p>}
               </div>
               <Pill tone={a.enabled ? "success" : "muted"}>{a.enabled ? "Enabled" : "Off"}</Pill>
             </div>

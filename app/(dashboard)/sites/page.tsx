@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
+import { getViewer, siteWhere } from "@/lib/collaboration/viewer";
 import { db } from "@/lib/db";
 import { getSitePeriodMetrics, formatCompact } from "@/lib/seo-metrics";
 import { PageHeader } from "@/components/ui/page-header";
@@ -19,14 +19,12 @@ export const metadata: Metadata = { title: "All sites" };
 
 /** The home: onboarding, then every site over the period of the header (lib/period.ts). */
 export default async function AllSitesPage() {
-  const session = await auth();
-  // Prisma drops a filter whose value is undefined: without a user id this
-  // query would list every site on the server.
-  const userId = session?.user?.id;
-  if (!userId) redirect("/login");
+  const viewer = await getViewer();
+  if (!viewer) redirect("/login");
+  const owner = viewer.kind === "owner";
 
   const sites = await db.site.findMany({
-    where: { userId },
+    where: siteWhere(viewer),
     select: {
       id: true,
       domain: true,
@@ -47,20 +45,20 @@ export default async function AllSitesPage() {
       <div>
         <PageHeader
           title="All sites"
-          description="Connect Google Search Console properties to track rankings, traffic, and opportunity."
+          description={owner ? "Connect Google Search Console properties to track rankings, traffic, and opportunity." : "Your shared report workspaces."}
           slot={{ kind: "as-of", date: null }}
         />
-        <OnboardingChecklist
+        {owner && <OnboardingChecklist
           hasSites={false}
           hasGscConnected={false}
           hasSyncedData={false}
           hasCrawled={false}
-        />
+        />}
         <EmptyState
           illustration="empty-sites"
-          title="No sites connected"
-          description="Choose a domain or URL-prefix property from Search Console. crawlseo stores your metrics locally and asks for read-only access."
-          action={<AddSiteModal triggerLabel="Connect first site" />}
+          title={owner ? "No sites connected" : "No shared sites"}
+          description={owner ? "Choose a domain or URL-prefix property from Search Console. crawlseo stores your metrics locally and asks for read-only access." : "Ask the workspace owner about report access."}
+          action={owner ? <AddSiteModal triggerLabel="Connect first site" /> : undefined}
         />
       </div>
     );
@@ -92,16 +90,16 @@ export default async function AllSitesPage() {
         title="All sites"
         description={`${sites.length} site${sites.length === 1 ? "" : "s"}, ${periodPhrase(days)} against the period before.`}
         slot={{ kind: "period", days }}
-        actions={<AddSiteModal />}
+        actions={owner ? <AddSiteModal /> : undefined}
       />
 
-      <OnboardingChecklist
+      {owner && <OnboardingChecklist
         hasSites
         hasGscConnected={sites.some((s) => s.gscProperty)}
         hasSyncedData={sites.some(hasData)}
         hasCrawled={sites.some((s) => s._count.crawls > 0)}
         firstSiteId={sites[0].id}
-      />
+      />}
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         {siteCards.map(({ site, metrics }) => (
@@ -170,7 +168,7 @@ export default async function AllSitesPage() {
             </Link>
 
             <div className="mt-4 border-t border-border pt-4">
-              <SyncButton siteId={site.id} variant="secondary" size="sm" messageSide="end" />
+              <SyncButton siteId={site.id} variant="secondary" size="sm" messageSide="end" collaborator={!owner} />
             </div>
           </div>
         ))}

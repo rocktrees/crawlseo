@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { crawlPageCeiling } from "@/lib/jobs/policy";
-import { auth } from "@/lib/auth";
+import { getViewer, canReadSite, siteWhere } from "@/lib/collaboration/viewer";
 import { db } from "@/lib/db";
 import { redirect } from "next/navigation";
 import { DashboardMetrics } from "@/components/dashboard/metrics";
@@ -34,11 +34,12 @@ interface SitePageProps {
 }
 
 export default async function SiteOverviewPage({ params }: SitePageProps) {
-  const session = await auth();
+  const viewer = await getViewer();
+  if (!viewer) redirect("/login");
   const { siteId } = await params;
 
   const site = await db.site.findUnique({
-    where: { id: siteId },
+    where: { id: siteId, ...(viewer.kind === "collaborator" && { AND: [siteWhere(viewer)] }) },
     select: {
       userId: true,
       domain: true,
@@ -47,7 +48,7 @@ export default async function SiteOverviewPage({ params }: SitePageProps) {
     },
   });
 
-  if (!site || site.userId !== session?.user?.id) {
+  if (!site || !canReadSite(viewer, siteId, site)) {
     redirect("/sites");
   }
 
@@ -90,9 +91,11 @@ export default async function SiteOverviewPage({ params }: SitePageProps) {
         reserveStatus: true,
         actions: (
           <>
-            <SyncButton siteId={siteId} />
-            <CrawlButton siteId={siteId} pageCeiling={crawlPageCeiling()} />
-            <VitalsButton siteId={siteId} />
+            <SyncButton siteId={siteId} collaborator={viewer.kind === "collaborator"} />
+            {viewer.kind === "owner" && <>
+              <CrawlButton siteId={siteId} pageCeiling={crawlPageCeiling()} />
+              <VitalsButton siteId={siteId} />
+            </>}
           </>
         ),
       }}
@@ -145,7 +148,7 @@ export default async function SiteOverviewPage({ params }: SitePageProps) {
                 <div className="flex flex-col gap-0.5">
                   <CheckRow label="Last crawl" value="Failed" tone="danger" />
                   <p className="text-caption text-muted-foreground">
-                    {crawlActivity.failed.error ?? "No reason was recorded."}
+                    {viewer.kind === "owner" ? crawlActivity.failed.error ?? "No reason was recorded." : "Ask the workspace owner about this error."}
                   </p>
                 </div>
               )}

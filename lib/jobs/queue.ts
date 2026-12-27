@@ -54,7 +54,7 @@ export type EnqueueInput = {
  * `unique: false` a job is always queued.
  */
 export async function enqueueJob(
-  db: Db,
+  db: Pick<Db, "job">,
   input: EnqueueInput
 ): Promise<{ job: Job; created: boolean }> {
   const handler = getJobHandler(input.type);

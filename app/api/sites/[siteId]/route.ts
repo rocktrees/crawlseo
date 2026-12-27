@@ -1,3 +1,4 @@
+import { getViewer, canReadSite, siteWhere } from "@/lib/collaboration/viewer";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { assertPublicDomain } from "@/lib/crawler/engine";
@@ -12,14 +13,14 @@ export async function GET(
   const { siteId } = await params;
 
   try {
-    const session = await auth();
+    const viewer = await getViewer();
 
-    if (!session?.user?.id) {
+    if (!viewer) {
       return Response.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const site = await db.site.findUnique({
-      where: { id: siteId },
+      where: { id: siteId, ...(viewer.kind === "collaborator" && { AND: [siteWhere(viewer)] }) },
       select: {
         id: true,
         domain: true,
@@ -43,20 +44,21 @@ export async function GET(
     }
 
     // Verify ownership
-    if (site.userId !== session.user.id) {
-      return Response.json({ error: "Unauthorized" }, { status: 403 });
+    if (!canReadSite(viewer, siteId, site)) {
+      return Response.json({ error: viewer.kind === "owner" ? "Unauthorized" : "Site not found" }, { status: viewer.kind === "owner" ? 403 : 404 });
     }
 
     // Remove userId from response
-    const { userId, ...siteData } = site;
+    const { id, domain, gscProperty, createdAt, updatedAt, _count } = site;
+    const siteData = { id, domain, gscProperty, createdAt, updatedAt, _count };
 
-    return Response.json(siteData);
+    return Response.json(siteData, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     console.error("Error fetching site:", error);
 
     return Response.json(
       {
-        error: error instanceof Error ? error.message : "Failed to fetch site",
+        error: "Failed to fetch site",
       },
       { status: 500 }
     );

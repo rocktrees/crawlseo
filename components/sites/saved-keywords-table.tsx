@@ -37,9 +37,11 @@ export interface SavedKeywordRowData {
 export function SavedKeywordsTable({
   rows,
   siteId,
+  readOnly = false,
 }: {
   rows: SavedKeywordRowData[];
   siteId: string;
+  readOnly?: boolean;
 }) {
   const [search, setSearch] = useState("");
   const { sort, toggle } = useTableSort({ key: "clicks", dir: "desc" });
@@ -76,7 +78,7 @@ export function SavedKeywordsTable({
           label="Saved keywords table"
           sort={sort}
           onSort={toggle}
-          headers={HEADERS}
+          headers={readOnly ? HEADERS.slice(0, -1) : HEADERS}
           footer={`Showing ${filtered.length} of ${rows.length} saved keywords · last 28 days aggregated · sorted by ${sortLabel(HEADERS, sort)}`}
         >
           {filtered.map((kw) => (
@@ -97,9 +99,9 @@ export function SavedKeywordsTable({
               <td className="px-4 py-3 text-right">
                 {kw.ctr != null ? <CtrCell ctr={kw.ctr} /> : "n/a"}
               </td>
-              <td className="px-4 py-3 text-right">
+              {!readOnly && <td className="px-4 py-3 text-right">
                 <DeleteKeywordButton siteId={siteId} query={kw.query} />
-              </td>
+              </td>}
             </tr>
           ))}
         </MetricTable>

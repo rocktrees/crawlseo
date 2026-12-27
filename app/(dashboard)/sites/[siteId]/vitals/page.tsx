@@ -1,4 +1,4 @@
-import { auth } from "@/lib/auth";
+import { getViewer, canReadSite, siteWhere } from "@/lib/collaboration/viewer";
 import { db } from "@/lib/db";
 import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/ui/page-header";
@@ -14,14 +14,15 @@ interface Props {
 }
 
 export default async function VitalsPage({ params }: Props) {
-  const session = await auth();
+  const viewer = await getViewer();
+  if (!viewer) redirect("/login");
   const { siteId } = await params;
 
   const site = await db.site.findUnique({
-    where: { id: siteId },
-    select: { userId: true, domain: true },
+    where: { id: siteId, ...(viewer.kind === "collaborator" && { AND: [siteWhere(viewer)] }) },
+    select: { userId: true, domain: true, gscProperty: true },
   });
-  if (!site || site.userId !== session?.user?.id) redirect("/sites");
+  if (!site || !canReadSite(viewer, siteId, site)) redirect("/sites");
 
   const reports = await db.vitalsReport.findMany({
     where: { siteId },
@@ -33,16 +34,16 @@ export default async function VitalsPage({ params }: Props) {
     <div>
       <PageHeader
         title="Core Web Vitals"
-        description="PageSpeed Insights lab data for your top pages. Set GOOGLE_PAGESPEED_KEY for a higher quota."
+        description={viewer.kind === "owner" ? "PageSpeed Insights lab data for your top pages. Set GOOGLE_PAGESPEED_KEY for a higher quota." : "Stored PageSpeed Insights lab data for this site."}
         slot={{ kind: "as-of", date: reports[0]?.date ?? null }}
-        actions={<VitalsButton siteId={siteId} />}
+        actions={viewer.kind === "owner" ? <VitalsButton siteId={siteId} /> : undefined}
       />
 
       {reports.length === 0 ? (
         <EmptyState
           illustration="empty-vitals"
           title="No vitals yet"
-          description="Run a check on your top landing pages (mobile Lighthouse)."
+          description={viewer.kind === "owner" ? "Run a check on your top landing pages (mobile Lighthouse)." : "Results will appear here after the workspace owner runs a check."}
         />
       ) : (
         <VitalsTable
@@ -59,13 +60,13 @@ export default async function VitalsPage({ params }: Props) {
         />
       )}
 
-      <div className="panel mt-6 p-5">
+      {viewer.kind === "owner" && <div className="panel mt-6 p-5">
         <h2 className="text-[15px] leading-5 font-semibold">Index coverage</h2>
         <p className="mb-4 text-sm text-muted-foreground">
           Live URL Inspection for top pages (uses your GSC OAuth token)
         </p>
         <IndexCheckButton siteId={siteId} />
-      </div>
+      </div>}
     </div>
   );
 }

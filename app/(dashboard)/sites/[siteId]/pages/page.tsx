@@ -1,4 +1,4 @@
-import { auth } from "@/lib/auth";
+import { getViewer, canReadSite, siteWhere } from "@/lib/collaboration/viewer";
 import { db } from "@/lib/db";
 import { redirect } from "next/navigation";
 import { getTopPages } from "@/lib/seo-metrics";
@@ -22,15 +22,16 @@ interface PagesPageProps {
 }
 
 export default async function PagesPage({ params }: PagesPageProps) {
-  const session = await auth();
+  const viewer = await getViewer();
+  if (!viewer) redirect("/login");
   const { siteId } = await params;
 
   const site = await db.site.findUnique({
-    where: { id: siteId },
-    select: { userId: true, domain: true },
+    where: { id: siteId, ...(viewer.kind === "collaborator" && { AND: [siteWhere(viewer)] }) },
+    select: { userId: true, domain: true, gscProperty: true },
   });
 
-  if (!site || site.userId !== session?.user?.id) {
+  if (!site || !canReadSite(viewer, siteId, site)) {
     redirect("/sites");
   }
 
@@ -120,7 +121,7 @@ export default async function PagesPage({ params }: PagesPageProps) {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <CsvExportButton siteId={siteId} type="pages" />
-            <SyncButton siteId={siteId} />
+            <SyncButton siteId={siteId} collaborator={viewer.kind === "collaborator"} />
           </div>
         }
       />

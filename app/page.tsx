@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
+import { getViewer } from "@/lib/collaboration/viewer";
 
 export default async function Home() {
-  const session = await auth();
+  const session = await getViewer();
   redirect(session ? "/sites" : "/login");
 }

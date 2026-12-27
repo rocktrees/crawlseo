@@ -29,6 +29,7 @@ function render(props: {
   image?: string | null;
   update?: { version: string; url: string } | null;
   sites?: typeof SITES;
+  collaborator?: boolean;
 }) {
   return renderToStaticMarkup(
     <AppShell {...props} version={APP_VERSION} sites={props.sites ?? []} showCloudPromo={false}>
@@ -108,6 +109,19 @@ describe("sidebar home and workspace switcher", () => {
     expect(html).toContain(">Workspace<");
     expect(html).toContain(">Research<");
     expect(html).toContain('href="/sites/site-a/keywords"');
+  });
+
+  it("shows reports but no owner-only or paid research navigation for collaborators", () => {
+    nav.pathname = "/sites/site-a/aeo";
+    const html = render({ email: "collaborator@example.test", sites: SITES, collaborator: true });
+    expect(html).toContain('href="/sites/site-a/aeo"');
+    expect(html).toContain('href="/sites/site-a/keywords"');
+    expect(html).toContain('href="/sites/site-a/alerts"');
+    expect(html).not.toContain('href="/sites/site-a/settings"');
+    expect(html).not.toContain('href="/sites/site-a/mcp"');
+    expect(html).not.toContain('href="/sites/site-a/keyword-research"');
+    expect(html).not.toContain(">Research<");
+    expect(html).not.toContain(">Connect<");
   });
 
   it("shows a compact square with the site's first letter when collapsed", () => {
