@@ -17,8 +17,10 @@ const all = readdirSync(MIGRATIONS_DIR, { withFileTypes: true })
 const sql = (name: string) => readFileSync(join(MIGRATIONS_DIR, name, "migration.sql"), "utf8");
 
 describe(`${MIGRATION} migration`, () => {
-  it("is the newest migration in the chain", () => {
-    expect(all.at(-1)).toBe(MIGRATION);
+  it("is present after the hidden-queries migration", () => {
+    expect(all).toContain(MIGRATION);
+    expect(all).toContain("20261217000000_gsc_hidden_queries");
+    expect(all.indexOf(MIGRATION)).toBeGreaterThan(all.indexOf("20261217000000_gsc_hidden_queries"));
   });
 
   it("is additive only: new enum values and new nullable or defaulted columns", () => {
@@ -52,6 +54,13 @@ describe(`${MIGRATION} migration`, () => {
        ('i1', 'c1', 'https://old.example/', 'INVALID_JSON_LD', 'WARNING', 'm'),
        ('i2', 'c1', 'https://old.example/', 'MISSING_TWITTER_CARD', 'INFO', 'm')`
     );
+    // Later migrations must preserve this historical page and its new issue types too.
+    for (const name of all.filter((n) => n > MIGRATION)) await db.exec(sql(name));
+    const after = await db.query<{schemaTypes: string[]; structuredData: unknown; socialTags: unknown}>(
+      `SELECT "schemaTypes", "structuredData", "socialTags" FROM "AuditPage" WHERE "id" = 'p1'`
+    );
+    expect(after.rows[0]).toEqual(rows[0]);
+    expect((await db.query(`SELECT "id" FROM "CrawlIssue" WHERE "crawlId" = 'c1' ORDER BY "id"`)).rows).toEqual([{id:"i1"},{id:"i2"}]);
     await db.close();
   });
 });
