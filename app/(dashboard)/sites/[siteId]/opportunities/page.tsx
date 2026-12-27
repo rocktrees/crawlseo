@@ -1,4 +1,4 @@
-import { auth } from "@/lib/auth";
+import { getViewer, canReadSite, siteWhere } from "@/lib/collaboration/viewer";
 import { db } from "@/lib/db";
 import { redirect } from "next/navigation";
 import { getAllOpportunities } from "@/lib/seo-opportunities";
@@ -19,14 +19,15 @@ interface Props {
 }
 
 export default async function OpportunitiesPage({ params }: Props) {
-  const session = await auth();
+  const viewer = await getViewer();
+  if (!viewer) redirect("/login");
   const { siteId } = await params;
 
   const site = await db.site.findUnique({
-    where: { id: siteId },
-    select: { userId: true, domain: true, _count: { select: { keywords: true } } },
+    where: { id: siteId, ...(viewer.kind === "collaborator" && { AND: [siteWhere(viewer)] }) },
+    select: { userId: true, domain: true, gscProperty: true, _count: { select: { keywords: true } } },
   });
-  if (!site || site.userId !== session?.user?.id) redirect("/sites");
+  if (!site || !canReadSite(viewer, siteId, site)) redirect("/sites");
 
   const days = await getPeriod();
 

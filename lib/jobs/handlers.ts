@@ -1,3 +1,4 @@
+import { delegatedScopeAllowed } from "@/lib/collaboration/mutations";
 import type { Job, PrismaClient } from "@prisma/client";
 import { runSiteCrawl } from "@/lib/crawler/engine";
 import { ACTIVE_CRAWL_STATUSES, INTERRUPTED_MESSAGE, trackRunningCrawl } from "@/lib/crawler/lifecycle";
@@ -69,6 +70,7 @@ async function siteOf(db: PrismaClient, job: Job) {
     select: { id: true, userId: true, domain: true, gscProperty: true, bingSite: true },
   });
   if (!site) throw new JobError("Site not found", { code: "SITE_NOT_FOUND", permanent: true });
+  if (!delegatedScopeAllowed(job.payload, site)) throw new JobError("Collaborator grant withdrawn or site changed", { code: "ACCESS_REVOKED", permanent: true });
   return site;
 }
 
@@ -162,7 +164,9 @@ const gscSyncHandler: JobHandler = {
   isPermanent: isPermanentJobError,
   // Every GSC sync (scheduled, manual, on site connect) is followed by the
   // generative AI sync, a job of its own so a failure there leaves this one done.
-  followUps: () => [ALERTS_EVALUATE_JOB, GSC_AI_SYNC_JOB],
+  followUps: (job) => job.payload && typeof job.payload === "object" && "collaborator" in job.payload
+    ? [{ type: GSC_AI_SYNC_JOB, payload: job.payload }]
+    : [ALERTS_EVALUATE_JOB, GSC_AI_SYNC_JOB],
   async run({ db, job, signal, deadline }) {
     const site = await siteOf(db, job);
     if (!site.gscProperty) {

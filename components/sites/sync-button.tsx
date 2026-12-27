@@ -120,12 +120,14 @@ export function SyncButton({
   variant = "primary",
   size = "md",
   messageSide = "start",
+  collaborator = false,
 }: {
   siteId: string;
   className?: string;
   variant?: "primary" | "secondary";
   size?: "md" | "sm";
   messageSide?: "start" | "end";
+  collaborator?: boolean;
 }) {
   const router = useRouter();
   const setHeaderStatus = useHeaderStatus();
@@ -175,9 +177,14 @@ export function SyncButton({
     }
   };
 
+  const outcomeText = collaborator && outcome
+    ? outcome.tone === "reauth"
+      ? "The owner must reconnect Google Search Console."
+      : outcome.text.replace("Check the property in Site settings.", "Ask the workspace owner if you expected data.")
+    : outcome?.text;
   const message = outcome && (
     <>
-      {outcome.text}
+      {outcomeText}
       {outcome.tone === "waiting" && (
         <>
           {" "}
@@ -186,7 +193,7 @@ export function SyncButton({
           </button>
         </>
       )}
-      {outcome.tone === "reauth" && (
+      {outcome.tone === "reauth" && !collaborator && (
         <>
           {" "}
           <button type="button" onClick={() => signIn("google")} className="text-link font-medium">
@@ -203,7 +210,7 @@ export function SyncButton({
       outcome ? (
         <p
           role="status"
-          title={outcome.text}
+          title={outcomeText}
           className={cn("line-clamp-2 text-[12px] leading-4 sm:line-clamp-1", TONE[outcome.tone])}
         >
           {message}

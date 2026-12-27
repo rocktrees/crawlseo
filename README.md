@@ -85,6 +85,8 @@ Nothing else leaves your server. Alerts are shown in the app, sent to your webho
 
 The hosts behind these rows are `accounts.google.com`, `oauth2.googleapis.com`, `www.googleapis.com`, `searchconsole.googleapis.com`, `ssl.bing.com`, `api.dataforseo.com`, `suggestqueries.google.com` and `api.github.com`, plus the sites you crawl, the webhook URL you set yourself and the SMTP server the operator sets in `SMTP_HOST`. The list the tests check new code against is [`outbound-hosts.json`](outbound-hosts.json). Your Google profile picture, if you have one, is loaded by your browser from Google, not by the server.
 
+When the optional shared collaborator feature is enabled, the app also fetches public signing keys from the exact operator-configured Cloudflare Access team hostname (`<team>.cloudflareaccess.com`), path `/cdn-cgi/access/certs`. No token or personal data is sent in that request. See [local collaborator setup](docs/local-aeo/COLLABORATION.md).
+
 ## Features
 
 ### 🔍 GSC Analytics

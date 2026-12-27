@@ -1,4 +1,4 @@
-import { auth } from "@/lib/auth";
+import { getViewer, canReadSite, siteWhere } from "@/lib/collaboration/viewer";
 import { db } from "@/lib/db";
 import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/ui/page-header";
@@ -17,14 +17,15 @@ interface Props {
 }
 
 export default async function SavedKeywordsPage({ params }: Props) {
-  const session = await auth();
+  const viewer = await getViewer();
+  if (!viewer) redirect("/login");
   const { siteId } = await params;
 
   const site = await db.site.findUnique({
-    where: { id: siteId },
-    select: { userId: true, domain: true },
+    where: { id: siteId, ...(viewer.kind === "collaborator" && { AND: [siteWhere(viewer)] }) },
+    select: { userId: true, domain: true, gscProperty: true },
   });
-  if (!site || site.userId !== session?.user?.id) redirect("/sites");
+  if (!site || !canReadSite(viewer, siteId, site)) redirect("/sites");
 
   const saved = await db.savedKeyword.findMany({
     where: { siteId },
@@ -65,18 +66,19 @@ export default async function SavedKeywordsPage({ params }: Props) {
         title="Saved keywords"
         description={`The keywords you track, with their Search Console numbers for ${periodPhrase(days)}.`}
         slot={{ kind: "period", days }}
-        actions={<SaveKeywordForm siteId={siteId} />}
+        actions={viewer.kind === "owner" ? <SaveKeywordForm siteId={siteId} /> : undefined}
       />
 
       {saved.length === 0 ? (
         <EmptyState
           illustration="empty-saved"
           title="No saved keywords"
-          description="Save keywords you want to track closely. Use the form above to add your first keyword."
+          description={viewer.kind === "owner" ? "Save keywords you want to track closely. Use the form above to add your first keyword." : "No keywords have been saved by the workspace owner yet."}
         />
       ) : (
         <SavedKeywordsTable
           siteId={siteId}
+          readOnly={viewer.kind === "collaborator"}
           rows={saved.map((kw) => {
             const data = dataMap.get(kw.query);
             return {

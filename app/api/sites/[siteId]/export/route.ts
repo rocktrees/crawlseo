@@ -1,4 +1,4 @@
-import { auth } from "@/lib/auth";
+import { getViewer, canReadSite, siteWhere } from "@/lib/collaboration/viewer";
 import { db } from "@/lib/db";
 import { exportKeywordsCsv, exportPagesCsv } from "@/lib/seo-opportunities";
 import { PERIOD_COOKIE, parsePeriod } from "@/lib/period";
@@ -8,21 +8,22 @@ export async function GET(
   { params }: { params: Promise<{ siteId: string }> }
 ) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
+    const viewer = await getViewer();
+    if (!viewer) {
       return Response.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const { siteId } = await params;
     const site = await db.site.findUnique({
-      where: { id: siteId },
-      select: { userId: true, domain: true },
+      where: { id: siteId, ...(viewer.kind === "collaborator" && { AND: [siteWhere(viewer)] }) },
+      select: { userId: true, domain: true, gscProperty: true },
     });
-    if (!site || site.userId !== session.user.id) {
+    if (!site || !canReadSite(viewer, siteId, site)) {
       return Response.json({ error: "Not found" }, { status: 404 });
     }
 
     const type = new URL(req.url).searchParams.get("type") || "keywords";
+    if (type !== "keywords" && type !== "pages") return Response.json({ error: "Invalid export type" }, { status: 400 });
     // The period picked in the page header (lib/period.ts), so the file matches the table.
     const cookie = req.headers.get("cookie")?.match(new RegExp(`(?:^|;\\s*)${PERIOD_COOKIE}=([^;]*)`))?.[1];
     const days = parsePeriod(cookie);
@@ -35,6 +36,7 @@ export async function GET(
     return new Response(csv, {
       headers: {
         "Content-Type": "text/csv; charset=utf-8",
+        "Cache-Control": "private, no-store",
         "Content-Disposition": `attachment; filename="${filename}"`,
       },
     });

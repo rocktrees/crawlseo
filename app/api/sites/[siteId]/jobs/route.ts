@@ -1,4 +1,5 @@
-import { auth } from "@/lib/auth";
+import { redactReportError, SHARED_REPORT_JOB_TYPES } from "@/lib/collaboration/report-privacy";
+import { getViewer, canReadSite, siteWhere } from "@/lib/collaboration/viewer";
 import { db } from "@/lib/db";
 import { recoverStaleJobs } from "@/lib/jobs/queue";
 
@@ -11,14 +12,14 @@ export async function GET(
   { params }: { params: Promise<{ siteId: string }> }
 ) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
+    const viewer = await getViewer();
+    if (!viewer) {
       return Response.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const { siteId } = await params;
-    const site = await db.site.findUnique({ where: { id: siteId }, select: { userId: true } });
-    if (!site || site.userId !== session.user.id) {
+    const site = await db.site.findUnique({ where: { id: siteId, ...(viewer.kind === "collaborator" && { AND: [siteWhere(viewer)] }) }, select: { userId: true, domain: true, gscProperty: true } });
+    if (!site || !canReadSite(viewer, siteId, site)) {
       return Response.json({ error: "Not found" }, { status: 404 });
     }
 
@@ -38,21 +39,23 @@ export async function GET(
       crawlId: true,
     } as const;
 
+    const types = viewer.kind === "owner" ? {} : { type: { in: [...SHARED_REPORT_JOB_TYPES] } };
     const [active, finished] = await Promise.all([
       db.job.findMany({
-        where: { siteId, status: { in: ["QUEUED", "RUNNING"] } },
+        where: { siteId, ...types, status: { in: ["QUEUED", "RUNNING"] } },
         orderBy: { createdAt: "asc" },
         select,
       }),
       db.job.findMany({
-        where: { siteId, status: { in: ["SUCCEEDED", "FAILED"] } },
+        where: { siteId, ...types, status: { in: ["SUCCEEDED", "FAILED"] } },
         orderBy: { finishedAt: "desc" },
         distinct: ["type"],
         select,
       }),
     ]);
 
-    return Response.json({ active, latest: finished });
+    const redact = <T extends { lastError: string | null; errorCode: string | null }>(job: T) => ({ ...job, lastError: redactReportError(job.lastError), errorCode: job.errorCode === "REAUTH_REQUIRED" ? job.errorCode : null });
+    return Response.json({ active: viewer.kind === "owner" ? active : active.map(redact), latest: viewer.kind === "owner" ? finished : finished.map(redact) }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     console.error("Site jobs error:", error);
     return Response.json({ error: "Failed to load jobs" }, { status: 500 });

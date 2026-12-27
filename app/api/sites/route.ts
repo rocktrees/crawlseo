@@ -1,3 +1,4 @@
+import { getViewer, siteWhere } from "@/lib/collaboration/viewer";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { assertPublicDomain } from "@/lib/crawler/engine";
@@ -14,14 +15,14 @@ export const maxDuration = 300;
 
 export async function GET() {
   try {
-    const session = await auth();
+    const viewer = await getViewer();
 
-    if (!session?.user?.id) {
+    if (!viewer) {
       return Response.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const sites = await db.site.findMany({
-      where: { userId: session.user.id },
+      where: siteWhere(viewer),
       select: {
         id: true,
         domain: true,
@@ -38,13 +39,13 @@ export async function GET() {
       orderBy: { createdAt: "desc" },
     });
 
-    return Response.json(sites);
+    return Response.json(sites, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     console.error("Error fetching sites:", error);
 
     return Response.json(
       {
-        error: error instanceof Error ? error.message : "Failed to fetch sites",
+        error: "Failed to fetch sites",
       },
       { status: 500 }
     );

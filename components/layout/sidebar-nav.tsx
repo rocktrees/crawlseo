@@ -81,9 +81,11 @@ export function isActive(item: NavItem, pathname: string): boolean {
 export function SidebarNav({
   sites,
   collapsed = false,
+  collaborator = false,
 }: {
   sites: { id: string; domain: string }[];
   collapsed?: boolean;
+  collaborator?: boolean;
 }) {
   const pathname = usePathname();
   const match = pathname.match(/\/sites\/([^/]+)/);
@@ -93,7 +95,7 @@ export function SidebarNav({
   // The home (All sites, or any page outside a site) has no site groups: the
   // workspace switcher above is the way into a site.
   if (!activeSiteId) return null;
-  const groups = siteNavGroups(activeSiteId);
+  const groups = siteNavGroups(activeSiteId).filter((group) => !collaborator || group.label === "Workspace");
 
   return (
     <nav aria-label="Main" className={cn("flex flex-col gap-5", collapsed && "items-center")}>

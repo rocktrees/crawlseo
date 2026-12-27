@@ -1,4 +1,4 @@
-import { auth } from "@/lib/auth";
+import { getViewer, siteWhere } from "@/lib/collaboration/viewer";
 import { db } from "@/lib/db";
 import { redirect } from "next/navigation";
 import { Page } from "@/components/ui/page";
@@ -8,20 +8,23 @@ import { summarize, surfaceLabel, ownLink } from "@/lib/aeo/metrics";
 import type { Surface } from "@/lib/aeo/evidence";
 import { AggregateReports } from "./aggregate-reports";
 import { ImportForm } from "./import-form";
+import { EditCampaignForm } from "./edit-campaign-form";
 
 export const generateMetadata = siteMetadata("AEO & campaigns");
 const label = (s: string) => surfaceLabel[s as Surface] ?? s;
+const activityLabels: Record<string, string> = {"aeo.import":"AEO import","campaign.edit":"Campaign edit","gsc.sync.request":"GSC sync request"};
 
 export default async function AeoPage({ params }: { params: Promise<{ siteId: string }> }) {
-  const userId = (await auth())?.user?.id;
-  if (!userId) redirect("/login");
+  const viewer = await getViewer();
+  if (!viewer) redirect("/login");
   const {siteId} = await params;
-  const site = await db.site.findFirst({ where: { id: siteId, userId }, select: { domain: true } });
+  const site = await db.site.findFirst({ where: { AND: [siteWhere(viewer), {id: siteId}] }, select: { domain: true } });
   if (!site) redirect("/sites");
-  const [rows, campaigns, reports] = await Promise.all([
+  const [rows, campaigns, reports, activity] = await Promise.all([
     db.aeoObservation.findMany({ where: { siteId }, orderBy: [{ observedAt: "desc" },{id:"desc"}], take: 5000 }),
     db.campaignEvent.findMany({ where: { siteId }, orderBy: [{ occurredAt:"desc" },{id:"desc"}], take: 100 }),
     db.aeoAggregate.findMany({where:{siteId},orderBy:[{capturedAt:"desc"},{id:"desc"}],take:500}),
+    db.collaborationAudit.findMany({where:{siteId,...(viewer.kind === "collaborator" && {actorSubject:`cloudflare:${viewer.subject}`})},select:{id:true,actorEmail:true,action:true,createdAt:true},orderBy:{createdAt:"desc"},take:30}),
   ]);
   const metrics = summarize(rows,site.domain);
   const latest = [rows[0]?.observedAt,campaigns[0]?.occurredAt,reports[0]?.capturedAt].filter((v):v is Date=>!!v).sort((a,b)=>b.getTime()-a.getTime())[0]??null;
@@ -54,7 +57,12 @@ export default async function AeoPage({ params }: { params: Promise<{ siteId: st
     </Card>
     <Card><CardHeader title="Campaign timeline" description="Latest 100 release or campaign events. Compare these dates against the Search Console reporting periods."/>
       {campaigns.length===0 && <p className="text-small text-muted-foreground">No campaign events yet.</p>}
-      {campaigns.map(c=><article key={c.id} className="border-b border-border-soft pb-3"><p className="text-small text-muted-foreground">{c.occurredAt.toISOString()}</p><h3 className="font-medium">{c.title}</h3><p className="whitespace-pre-wrap text-small break-words">{c.details}</p>{c.url && <a className="text-link text-small break-all" href={c.url} target="_blank" rel="noreferrer">Evidence link</a>}</article>)}
+      {campaigns.map(c=><article key={c.id} className="border-b border-border-soft pb-3"><p className="text-small text-muted-foreground">{c.occurredAt.toISOString()}</p><h3 className="font-medium">{c.title}</h3><p className="whitespace-pre-wrap text-small break-words">{c.details}</p>{c.url && <a className="text-link text-small break-all" href={c.url} target="_blank" rel="noreferrer">Evidence link</a>}<EditCampaignForm siteId={siteId} eventId={c.id} title={c.title} details={c.details} url={c.url} occurredAt={c.occurredAt.toISOString()} expectedDigest={c.digest}/></article>)}
+    </Card>
+    <Card><CardHeader title="Recent shared activity" description={viewer.kind === "owner" ? "The latest 30 recorded actions for this site." : "Your latest 30 recorded actions for this site."}/>
+      {activity.length === 0 ? <p className="text-small text-muted-foreground">No shared activity recorded yet.</p> : <ul className="divide-y divide-border-soft">
+        {activity.map(item => <li key={item.id} className="flex flex-wrap justify-between gap-2 py-2 text-small"><div><p className="font-medium">{activityLabels[item.action] ?? item.action}</p><p className="break-all text-muted-foreground">{item.actorEmail}</p></div><time dateTime={item.createdAt.toISOString()} className="text-muted-foreground">{item.createdAt.toISOString()}</time></li>)}
+      </ul>}
     </Card>
     <Card><CardHeader title="Recent observations" description="Latest 100 records. Unknown values remain unmeasured."/>
       {rows.slice(0,100).map(row=><article key={row.id} className="border-b border-border-soft pb-3">
@@ -65,6 +73,6 @@ export default async function AeoPage({ params }: { params: Promise<{ siteId: st
         <details><summary className="text-small">Evidence</summary>{row.evidenceUrl&&<a className="text-link text-small break-all" href={row.evidenceUrl} target="_blank" rel="noreferrer">Evidence link</a>}<ul className="text-small">{row.urls.map(u=><li className="break-all" key={u}>{u}</li>)}</ul><p className="text-small">Fan-outs: {row.fanoutsKnown?row.fanouts.join(" · ")||"None returned":"Not available"}</p></details>
       </article>)}
     </Card>
-    <Card><CardHeader title="Import evidence" description="Data stays in your own PostgreSQL database. No API keys or subscriptions needed for imports."/><ImportForm siteId={siteId}/></Card>
+    <Card><CardHeader title="Import evidence" description="Data stays in your own PostgreSQL database. No API keys or subscriptions needed for imports."/><ImportForm siteId={siteId} collaborator={viewer.kind === "collaborator"}/></Card>
   </Page>;
 }

@@ -1,4 +1,4 @@
-import { auth } from "@/lib/auth";
+import { getViewer, canReadSite, siteWhere } from "@/lib/collaboration/viewer";
 import { db } from "@/lib/db";
 import { redirect } from "next/navigation";
 import { getTopKeywords } from "@/lib/seo-metrics";
@@ -21,15 +21,16 @@ interface KeywordsPageProps {
 }
 
 export default async function KeywordsPage({ params }: KeywordsPageProps) {
-  const session = await auth();
+  const viewer = await getViewer();
+  if (!viewer) redirect("/login");
   const { siteId } = await params;
 
   const site = await db.site.findUnique({
-    where: { id: siteId },
-    select: { userId: true, domain: true },
+    where: { id: siteId, ...(viewer.kind === "collaborator" && { AND: [siteWhere(viewer)] }) },
+    select: { userId: true, domain: true, gscProperty: true },
   });
 
-  if (!site || site.userId !== session?.user?.id) {
+  if (!site || !canReadSite(viewer, siteId, site)) {
     redirect("/sites");
   }
 
@@ -50,7 +51,7 @@ export default async function KeywordsPage({ params }: KeywordsPageProps) {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <CsvExportButton siteId={siteId} type="keywords" />
-            <SyncButton siteId={siteId} />
+            <SyncButton siteId={siteId} collaborator={viewer.kind === "collaborator"} />
           </div>
         }
       />

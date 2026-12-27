@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { auth } from "@/lib/auth";
+import { getViewer, canReadSite, siteWhere } from "@/lib/collaboration/viewer";
 import { crawlPageCeiling } from "@/lib/jobs/policy";
 import { db } from "@/lib/db";
 import { redirect } from "next/navigation";
@@ -42,7 +42,8 @@ interface Props {
 }
 
 export default async function CrawlPage({ params, searchParams }: Props) {
-  const session = await auth();
+  const viewer = await getViewer();
+  if (!viewer) redirect("/login");
   const { siteId } = await params;
   // ?pages=noindex opens the Crawled pages table on its noindex filter, and
   // ?tags=no_schema or missing_og on that tags filter. ?issue=TYPE lists the
@@ -56,10 +57,10 @@ export default async function CrawlPage({ params, searchParams }: Props) {
     : undefined;
 
   const site = await db.site.findUnique({
-    where: { id: siteId },
-    select: { userId: true, domain: true },
+    where: { id: siteId, ...(viewer.kind === "collaborator" && { AND: [siteWhere(viewer)] }) },
+    select: { userId: true, domain: true, gscProperty: true },
   });
-  if (!site || site.userId !== session?.user?.id) redirect("/sites");
+  if (!site || !canReadSite(viewer, siteId, site)) redirect("/sites");
 
   const latest = await db.crawl.findFirst({
     where: { siteId, status: "COMPLETED" },
@@ -146,20 +147,20 @@ export default async function CrawlPage({ params, searchParams }: Props) {
             ? `Crawl ${crawledAt} · ${plural(pageStats.pages, "page")} crawled`
             : "No crawl yet"
         }
-        actions={<CrawlButton siteId={siteId} pageCeiling={crawlPageCeiling()} />}
+        actions={viewer.kind === "owner" ? <CrawlButton siteId={siteId} pageCeiling={crawlPageCeiling()} /> : undefined}
       />
 
       {/* Queued or running crawl indicator */}
       {activeCrawl && (
         <CrawlStatusPoller key={activeCrawl.jobId} jobId={activeCrawl.jobId} status={activeCrawl.status} />
       )}
-      {failedCrawl && <CrawlFailedNotice error={failedCrawl.error} finishedAt={failedCrawl.finishedAt} />}
+      {failedCrawl && <CrawlFailedNotice error={viewer.kind === "owner" ? failedCrawl.error : "Ask the workspace owner about this error."} finishedAt={failedCrawl.finishedAt} />}
 
       {!latest ? (
         <EmptyState
           illustration="empty-crawl"
           title="No crawl yet"
-          description="Run a crawl to check titles, H1s, canonicals, broken pages, sitemap coverage, and on-page content scores."
+          description={viewer.kind === "owner" ? "Run a crawl to check titles, H1s, canonicals, broken pages, sitemap coverage, and on-page content scores." : "Crawl results will appear here after the workspace owner runs a crawl."}
         />
       ) : (
         <div className="flex flex-col gap-5">

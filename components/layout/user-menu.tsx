@@ -24,6 +24,7 @@ export function UserMenu({
   version,
   update,
   collapsed = false,
+  collaborator = false,
 }: {
   name?: string | null;
   email?: string | null;
@@ -31,6 +32,7 @@ export function UserMenu({
   version: string;
   update?: AvailableUpdate | null;
   collapsed?: boolean;
+  collaborator?: boolean;
 }) {
   const label = name?.trim() || email || "Account";
   const [signingOut, startSignOut] = useTransition();
@@ -64,11 +66,19 @@ export function UserMenu({
                   {email}
                 </p>
               )}
-              <Menu.LinkItem render={<Link href="/settings" />} closeOnClick className={ITEM_CLASS}>
+              {!collaborator && <Menu.LinkItem render={<Link href="/settings" />} closeOnClick className={ITEM_CLASS}>
                 <SettingsIcon className="text-muted-foreground" aria-hidden />
                 Settings
-              </Menu.LinkItem>
-              <Menu.Item
+              </Menu.LinkItem>}
+              {collaborator ? (
+                <>
+                  <p className="px-2.5 py-1 text-[12px] text-muted-foreground">Collaborator · Shared reports</p>
+                  <Menu.LinkItem render={<a href="/cdn-cgi/access/logout" />} closeOnClick className={ITEM_CLASS}>
+                    <LogOutIcon className="text-muted-foreground" aria-hidden />
+                    Sign out of Cloudflare Access
+                  </Menu.LinkItem>
+                </>
+              ) : <Menu.Item
                 className={ITEM_CLASS}
                 disabled={signingOut}
                 closeOnClick={false}
@@ -80,7 +90,7 @@ export function UserMenu({
                   <LogOutIcon className="text-muted-foreground" aria-hidden />
                 )}
                 Sign out
-              </Menu.Item>
+              </Menu.Item>}
             </Menu.Popup>
           </Menu.Positioner>
         </Menu.Portal>

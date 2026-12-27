@@ -27,6 +27,7 @@ type AppShellProps = {
   children: React.ReactNode;
   sites: ShellSite[];
   showCloudPromo: boolean;
+  collaborator?: boolean;
 };
 
 const COLLAPSED_KEY = "crawlseo-sidebar-collapsed";
@@ -48,7 +49,7 @@ function readCollapsed() {
   }
 }
 
-export function AppShell({ email, name, image, version, update, children, sites, showCloudPromo }: AppShellProps) {
+export function AppShell({ email, name, image, version, update, children, sites, showCloudPromo, collaborator = false }: AppShellProps) {
   const pathname = usePathname();
 
   // The mobile drawer is open only on the path it was opened on, so a route change closes it.
@@ -125,10 +126,10 @@ export function AppShell({ email, name, image, version, update, children, sites,
             )}
           </button>
         </div>
-        <SiteSwitcher sites={sites} collapsed={collapsed} />
+        <SiteSwitcher sites={sites} collapsed={collapsed} collaborator={collaborator} />
       </div>
 
-      <SidebarNav sites={sites} collapsed={collapsed} />
+      <SidebarNav sites={sites} collapsed={collapsed} collaborator={collaborator} />
 
       <div className="mt-auto flex flex-col gap-3">
         {showCloudPromo && !collapsed && <CloudPromo />}
@@ -142,7 +143,7 @@ export function AppShell({ email, name, image, version, update, children, sites,
           </div>
         )}
 
-        <UserMenu name={name} email={email} image={image} version={version} update={update} collapsed={collapsed} />
+        <UserMenu name={name} email={email} image={image} version={version} update={update} collapsed={collapsed} collaborator={collaborator} />
       </div>
     </div>
   );

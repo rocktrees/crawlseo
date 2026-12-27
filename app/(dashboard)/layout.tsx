@@ -1,4 +1,4 @@
-import { auth } from "@/lib/auth";
+import { getViewer, siteWhere } from "@/lib/collaboration/viewer";
 import { db } from "@/lib/db";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/layout/app-shell";
@@ -11,16 +11,11 @@ export default async function DashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const session = await auth();
-  // A session without a user id is no session: Prisma drops a filter whose
-  // value is undefined, so the query below would list every site on the server.
-  const userId = session?.user?.id;
-  if (!session || !userId) {
-    redirect("/login");
-  }
+  const viewer = await getViewer();
+  if (!viewer) redirect("/login");
 
   const sites = await db.site.findMany({
-    where: { userId },
+    where: siteWhere(viewer),
     select: { id: true, domain: true },
     orderBy: { domain: "asc" },
   });
@@ -39,13 +34,14 @@ export default async function DashboardLayout({
 
   return (
     <AppShell
-      email={session.user?.email}
-      name={session.user?.name}
-      image={session.user?.image}
+      email={viewer.user.email}
+      name={viewer.user.name}
+      image={viewer.user.image}
       version={APP_VERSION}
       update={availableUpdate()}
       sites={sites.map((s) => ({ ...s, dataThrough: dataThrough[s.id] ?? null }))}
-      showCloudPromo={cloudHintsEnabled()}
+      showCloudPromo={viewer.kind === "owner" && cloudHintsEnabled()}
+      collaborator={viewer.kind === "collaborator"}
     >
       {children}
     </AppShell>

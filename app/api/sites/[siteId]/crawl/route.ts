@@ -1,3 +1,5 @@
+import { redactReportError } from "@/lib/collaboration/report-privacy";
+import { getViewer, canReadSite, siteWhere } from "@/lib/collaboration/viewer";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { visibleIssueFilter } from "@/lib/crawler/issue-filter";
@@ -81,17 +83,17 @@ export async function GET(
   { params }: { params: Promise<{ siteId: string }> }
 ) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
+    const viewer = await getViewer();
+    if (!viewer) {
       return Response.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const { siteId } = await params;
     const site = await db.site.findUnique({
-      where: { id: siteId },
-      select: { userId: true },
+      where: { id: siteId, ...(viewer.kind === "collaborator" && { AND: [siteWhere(viewer)] }) },
+      select: { userId: true, domain: true, gscProperty: true },
     });
-    if (!site || site.userId !== session.user.id) {
+    if (!site || !canReadSite(viewer, siteId, site)) {
       return Response.json({ error: "Not found" }, { status: 404 });
     }
 
@@ -108,7 +110,7 @@ export async function GET(
       },
     });
 
-    return Response.json(crawls);
+    return Response.json(viewer.kind === "owner" ? crawls : crawls.map(c => ({ ...c, error: redactReportError(c.error) })), { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     console.error(error);
     return Response.json({ error: "Failed to load crawls" }, { status: 500 });

@@ -1,4 +1,5 @@
-import { signIn, auth } from "@/lib/auth";
+import { signIn } from "@/lib/auth";
+import { getViewer } from "@/lib/collaboration/viewer";
 import { redirect } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/brand/logo";
@@ -39,7 +40,7 @@ export default async function LoginPage({
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
-  const session = await auth();
+  const session = await getViewer();
   if (session) {
     redirect("/sites");
   }
