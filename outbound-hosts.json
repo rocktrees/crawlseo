@@ -31,6 +31,10 @@
       "reason": "Help link in Settings > Connections",
       "files": ["components/settings/connections-section.tsx"]
     },
+    "chatgpt.com": {
+      "reason": "Owner-opened official Business Hub home link and exact-link validation only; no provider requests or insight extraction",
+      "files": ["app/(dashboard)/sites/[siteId]/aeo/aggregate-reports.tsx", "lib/aeo/evidence.ts"]
+    },
     "www.w3.org": {
       "reason": "SVG namespace",
       "files": ["components/brand/logo.tsx"]

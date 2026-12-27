@@ -25,6 +25,11 @@ describe("AEO import ownership and validation",()=>{
    expect((await importAeo("one",state,form({observations:[{...input.observations[0],siteId:"other"}]}))).error).toBe(true);
    expect(transaction).not.toHaveBeenCalled();
  });
+ it("rejects prohibited Business Hub insight fields before database writes",async()=>{
+   const hub={family:"business_hub_status",provider:"chatgpt_business_hub",captureMethod:"manual_authorized",subject:"AutoPal",scope:"US",periodStart:"2026-12-26",periodEnd:"2026-12-26",capturedAt:"2026-12-26T18:00:00Z",provenance:"Manual status",evidenceUrl:null,metrics:{claimStatus:"pending",verificationStatus:"unknown",insightsAvailability:"unknown",businessType:"online",mentions:10}};
+   expect((await importAeo("one",state,form({aggregates:[hub]}))).error).toBe(true);
+   expect(transaction).not.toHaveBeenCalled();
+ });
  it("writes only to the authorized site and deduplicates",async()=>{
    expect((await importAeo("one",state,form(input))).error).toBe(false);
    expect(observations).toHaveBeenCalledWith({data:[expect.objectContaining({siteId:"one",urlsKnown:true,fanoutsKnown:false})],skipDuplicates:true});
