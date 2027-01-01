@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
     aeoObservation: { findMany: vi.fn() },
     campaignEvent: { findMany: vi.fn() },
     aeoAggregate: { findMany: vi.fn() },
+    seoAction: { findMany: vi.fn() },
     collaborationAudit: { findMany: vi.fn() },
   },
 }));
@@ -28,6 +29,11 @@ vi.mock("./actions", () => ({
   importAeo: vi.fn(async () => ({ message: "", error: false })),
 }));
 
+vi.mock("./queue-actions", () => ({
+  trackGap: vi.fn(async()=>({message:"",error:false})),
+  updateSeoAction: vi.fn(async()=>({message:"",error:false})),
+}));
+
 const { default: AeoPage } = await import("./page");
 const date = new Date("2026-12-26T18:00:00Z");
 const siteGrant = { id: "site-a", domain: "a.example", gscProperty: "sc-domain:a.example" };
@@ -43,6 +49,7 @@ beforeEach(() => {
   state.db.site.findFirst.mockResolvedValue({ domain: "a.example" });
   state.db.aeoObservation.findMany.mockResolvedValue([]);
   state.db.aeoAggregate.findMany.mockResolvedValue([]);
+  state.db.seoAction.findMany.mockResolvedValue([]);
   state.db.campaignEvent.findMany.mockResolvedValue([{ id:"campaign-a", digest:"a".repeat(64), title:"Guide launch", details:"A new guide", occurredAt:date, url:null }]);
   state.db.collaborationAudit.findMany.mockResolvedValue([{ id:"audit-a", createdAt:date, action:"campaign.edit", actorEmail:grant.email }]);
 });
@@ -80,6 +87,7 @@ describe("shared AEO report UI", () => {
     expect(state.db.aeoObservation.findMany).not.toHaveBeenCalled();
     expect(state.db.campaignEvent.findMany).not.toHaveBeenCalled();
     expect(state.db.aeoAggregate.findMany).not.toHaveBeenCalled();
+    expect(state.db.seoAction.findMany).not.toHaveBeenCalled();
     expect(state.db.collaborationAudit.findMany).not.toHaveBeenCalled();
   });
 });
