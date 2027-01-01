@@ -49,3 +49,9 @@ The source-gap panel uses the latest observation for each exact prompt, within t
 5. Repeat the normal scheduled evidence collection, with no extra paid calls. Keep action logs private; do not copy business analytics or real source snapshots into public repos.
 
 The queue uses site grants and optimistic revisions, with audit records for creation and each edit. No provider credentials, automated scraping, access changes, external communications, SEO publication, or indexing requests are introduced. Rollout order: source gaps and tracked actions first; next, experiment reporting with matched GSC dates and optional site-scoped read-only MCP tools. Reuse the current dashboard and measurement infrastructure rather than installing a separate service.
+
+### Release ledger and result review
+
+For every campaign change, keep one private action record and one linked GitHub PR. The PR records the reviewed content scope, test results, exact commit and rollback path; private campaign evidence belongs in the dashboard, not the public repository. Before marking deployed, verify the live canonical URL and record the exact merge and deployment evidence. Record failed or held releases as such instead of changing their baselines.
+
+At review time, capture comparable finalized pre/post Search Console windows (impressions, clicks, CTR, position, and indexed target status); repeat the original prompt cohort and record source presence, mention/recommendation only when observable, and first-party attributed referrals and conversions only where measured. Check each metric independently. A later sample or a crawler fetch alone is not proof of an improvement or conversion. Keep unobserved values unavailable, not zero. Re-review priorities weekly and avoid duplicate actions for the same baseline.
