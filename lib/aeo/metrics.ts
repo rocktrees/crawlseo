@@ -1,4 +1,5 @@
-import { competitorSchema, type Surface } from "./evidence";
+import { competitorSchema } from "./evidence";
+export { surfaceLabel } from "./surface-labels";
 
 export interface Observation {
   observedAt: Date;
@@ -17,11 +18,6 @@ export interface Observation {
   fanouts: string[];
 }
 
-export const surfaceLabel: Record<Surface, string> = {
-  workspace_web_search: "Synthetic web-search sources",
-  public_ai_answer: "Observed public AI answer",
-  official_api_answer: "Synthetic official API answer",
-};
 
 export function hostname(url: string): string | null {
   try { return new URL(url).hostname.toLowerCase().replace(/^www\./, "").replace(/\.$/, ""); }

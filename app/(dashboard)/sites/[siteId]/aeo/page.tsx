@@ -9,10 +9,12 @@ import type { Surface } from "@/lib/aeo/evidence";
 import { AggregateReports } from "./aggregate-reports";
 import { ImportForm } from "./import-form";
 import { EditCampaignForm } from "./edit-campaign-form";
+import { gapEvidenceSchema, sourceGapCohorts } from "@/lib/aeo/source-gaps";
+import { SourceGapPanel } from "./source-gap-panel";
 
 export const generateMetadata = siteMetadata("AEO & campaigns");
 const label = (s: string) => surfaceLabel[s as Surface] ?? s;
-const activityLabels: Record<string, string> = {"aeo.import":"AEO import","campaign.edit":"Campaign edit","gsc.sync.request":"GSC sync request"};
+const activityLabels: Record<string, string> = {"aeo.import":"AEO import","campaign.edit":"Campaign edit","gsc.sync.request":"GSC sync request","seo.action.create":"SEO action created","seo.action.update":"SEO action updated"};
 
 export default async function AeoPage({ params }: { params: Promise<{ siteId: string }> }) {
   const viewer = await getViewer();
@@ -20,15 +22,20 @@ export default async function AeoPage({ params }: { params: Promise<{ siteId: st
   const {siteId} = await params;
   const site = await db.site.findFirst({ where: { AND: [siteWhere(viewer), {id: siteId}] }, select: { domain: true } });
   if (!site) redirect("/sites");
-  const [rows, campaigns, reports, activity] = await Promise.all([
+  const [rows, campaigns, reports, activity, actions] = await Promise.all([
     db.aeoObservation.findMany({ where: { siteId }, orderBy: [{ observedAt: "desc" },{id:"desc"}], take: 5000 }),
     db.campaignEvent.findMany({ where: { siteId }, orderBy: [{ occurredAt:"desc" },{id:"desc"}], take: 100 }),
     db.aeoAggregate.findMany({where:{siteId},orderBy:[{capturedAt:"desc"},{id:"desc"}],take:500}),
     db.collaborationAudit.findMany({where:{siteId,...(viewer.kind === "collaborator" && {actorSubject:`cloudflare:${viewer.subject}`})},select:{id:true,actorEmail:true,action:true,createdAt:true},orderBy:{createdAt:"desc"},take:30}),
+    db.seoAction.findMany({where:{siteId},orderBy:[{updatedAt:"desc"},{id:"desc"}],take:200}),
   ]);
+  const queue = actions.flatMap(item=>{const baseline=gapEvidenceSchema.safeParse(item.baseline); return baseline.success?[{id:item.id,key:item.key,status:item.status,baseline:baseline.data,targetUrl:item.targetUrl,prUrl:item.prUrl,evidenceUrl:item.evidenceUrl,notes:item.notes,version:item.version,deployedAt:item.deployedAt?.toISOString()??null}]:[];});
+  const trackedKeys=new Set(queue.map(item=>item.key));
+  const gaps=sourceGapCohorts(rows,site.domain).map(c=>({...c,candidates:c.candidates.slice(0,15),outcomes:c.outcomes.filter(o=>trackedKeys.has(o.key))}));
   const metrics = summarize(rows,site.domain);
   const latest = [rows[0]?.observedAt,campaigns[0]?.occurredAt,reports[0]?.capturedAt].filter((v):v is Date=>!!v).sort((a,b)=>b.getTime()-a.getTime())[0]??null;
   return <Page header={{title:"AEO & campaigns", description:"Compare measured platform reports, synthetic answer visibility, crawler traffic and attribution without confusing them with real impressions.", slot:{kind:"as-of",date:latest}}}>
+    <SourceGapPanel siteId={siteId} cohorts={gaps} queue={queue}/>
     <AggregateReports reports={reports}/>
     <Card><CardHeader title="Visibility by measurement surface" description="Most recent 5,000 imported observations, grouped by surface, engine, model and market. Compare only identical prompt mixes and time windows. Never a consumer ranking or search volume."/>
       {metrics.length>0&&<div className="overflow-x-auto"><table className="w-full text-small"><thead><tr><th className="text-left" scope="col">Engine and cohort</th><th scope="col">Mention rate</th><th scope="col">Own-source rate</th></tr></thead><tbody>{metrics.map(m=><tr className="border-b border-border-soft" key={JSON.stringify([m.surface,m.engine,m.market,m.model])}><th scope="row" className="text-left font-normal p-2 min-w-32">{m.engine} · {m.model??"Model unrecorded"}<p className="text-muted-foreground">{label(m.surface)} · {m.market}</p></th><td className="text-center p-2">{m.mentionRate}{m.mentionCounts.measured>0&&<meter className="block w-full" min={0} max={m.mentionCounts.measured} value={m.mentionCounts.yes} aria-label={`Sampled mentions for ${m.engine}: ${m.mentionRate}`}/>}</td><td className="text-center p-2">{m.linkRate}{m.citationCounts.measured>0&&<meter className="block w-full" min={0} max={m.citationCounts.measured} value={m.citationCounts.yes} aria-label={`Own sources for ${m.engine}: ${m.linkRate}`}/>}</td></tr>)}</tbody></table></div>}

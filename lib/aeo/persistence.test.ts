@@ -19,8 +19,13 @@ it("applies the migration, persists disjoint sites, skips duplicate imports and 
  expect((await db.aeoAggregate.createMany({data:[{siteId:a.id,...report},{siteId:a.id,...report},{siteId:b.id,...report}],skipDuplicates:true})).count).toBe(2);
  expect(await db.aeoAggregate.count({where:{siteId:b.id}})).toBe(1);
 
+ const action={key:"a".repeat(64),baseline:{prompt:"Example",surface:"workspace_web_search"}};
+ expect((await db.seoAction.createMany({data:[{siteId:a.id,...action},{siteId:a.id,...action},{siteId:b.id,...action}],skipDuplicates:true})).count).toBe(2);
+ expect(await db.seoAction.count({where:{siteId:a.id}})).toBe(1);
  await db.site.delete({where:{id:a.id}});
  expect(await db.aeoObservation.count({where:{siteId:a.id}})).toBe(0);
+ expect(await db.seoAction.count({where:{siteId:a.id}})).toBe(0);
+ expect(await db.seoAction.count({where:{siteId:b.id}})).toBe(1);
  expect(await db.campaignEvent.count({where:{siteId:a.id}})).toBe(0);
  expect(await db.aeoAggregate.count({where:{siteId:a.id}})).toBe(0);
  expect(await db.aeoAggregate.count({where:{siteId:b.id}})).toBe(1);
